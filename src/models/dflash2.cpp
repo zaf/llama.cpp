@@ -133,20 +133,31 @@ static void build_dflash2_selector(llm_graph_context & g, const llama_model & mo
     const int64_t tokens_per_block = n_tokens / n_blocks;
     const int64_t block_size = std::min<int64_t>(tokens_per_block, hparams.dflash_block_size);
     const int64_t row_used   = top_k + top_k * top_k;
+    // under tensor split, gather only the block positions the selector scores
+    const bool slice        = model.split_mode() == LLAMA_SPLIT_MODE_TENSOR && block_size < tokens_per_block;
+    const int64_t n_pos     = slice ? block_size : tokens_per_block;
+    const int64_t n_used    = n_pos * n_blocks;
 
-    // the selector reads the logits of the whole vocabulary
-    ggml_tensor * logits = g.build_all_gather(res->t_logits);
+    ggml_tensor * logits_src = res->t_logits;
+    if (slice) {
+        logits_src = ggml_view_3d(ctx0, res->t_logits, res->t_logits->ne[0], block_size, n_blocks,
+                res->t_logits->nb[1], tokens_per_block * res->t_logits->nb[1], 0);
+    }
+    ggml_tensor * logits = g.build_all_gather(logits_src);
+    if (slice) {
+        logits = ggml_reshape_2d(ctx0, logits, logits->ne[0], n_used);
+    }
 
     ggml_tensor * candidates  = ggml_top_k(ctx0, logits, top_k);
-    ggml_tensor * logits_rows = ggml_reshape_3d(ctx0, logits, 1, logits->ne[0], n_tokens);
+    ggml_tensor * logits_rows = ggml_reshape_3d(ctx0, logits, 1, logits->ne[0], n_used);
     ggml_tensor * unary       = ggml_reshape_2d(ctx0,
-            ggml_get_rows(ctx0, logits_rows, candidates), top_k, n_tokens);
+            ggml_get_rows(ctx0, logits_rows, candidates), top_k, n_used);
     ggml_tensor * gate        = g.build_lora_mm(model.dflash_selector_hidden, res->t_embd);
 
-    // Everything below indexes [.., tokens_per_block, n_blocks]: the block
+    // Everything below indexes [.., n_pos, n_blocks]: the block
     // position varies fastest, sequences are the outer dimension.
-    ggml_tensor * cand_blk  = ggml_reshape_3d(ctx0, candidates, top_k, tokens_per_block, n_blocks);
-    ggml_tensor * unary_blk = ggml_reshape_3d(ctx0, unary,      top_k, tokens_per_block, n_blocks);
+    ggml_tensor * cand_blk  = ggml_reshape_3d(ctx0, candidates, top_k, n_pos, n_blocks);
+    ggml_tensor * unary_blk = ggml_reshape_3d(ctx0, unary,      top_k, n_pos, n_blocks);
     ggml_tensor * gate_blk  = ggml_reshape_3d(ctx0, gate,       rank,  tokens_per_block, n_blocks);
 
     // a position's score reads only the candidate sets at pos-1 and pos, so a run

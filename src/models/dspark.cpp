@@ -272,10 +272,8 @@ static void build_dspark_markov_head(llm_graph_context & g, const llama_model & 
     const bool is_rnn = model.dspark_joint_proj != nullptr;
     GGML_ASSERT(!is_rnn || hidden != nullptr);
 
-    // the head reads the logits of the whole vocabulary
-    ggml_tensor * base = g.build_all_gather(res->t_logits); // [n_vocab, n_tokens]
-    const int64_t n_vocab = base->ne[0];
-    const int64_t n_tok   = base->ne[1];
+    const int64_t n_vocab = res->t_logits->ne[0];
+    const int64_t n_tok   = res->t_logits->ne[1];
 
     const auto it = model.gguf_kv.find("dflash.block_size");
     GGML_ASSERT(it != model.gguf_kv.end() && "DSpark draft requires 'dflash.block_size' in GGUF metadata");
@@ -294,6 +292,10 @@ static void build_dspark_markov_head(llm_graph_context & g, const llama_model & 
     if (block_drafts > block_size) {
         return;
     }
+
+    // the head reads the logits of the whole vocabulary
+    ggml_tensor * base = g.build_all_gather(res->t_logits); // [n_vocab, n_tokens]
+    GGML_ASSERT(base->ne[0] == n_vocab && base->ne[1] == n_tok);
 
     // anchor (committed last) token of every block: token 0 of each block, i.e. a strided view
     const size_t token_stride = (size_t) block_drafts * tokens->nb[0];
