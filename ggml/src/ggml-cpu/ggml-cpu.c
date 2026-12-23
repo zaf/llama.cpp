@@ -2364,6 +2364,11 @@ static void ggml_compute_forward(struct ggml_compute_params * params, struct ggm
             {
                 // nop
             } break;
+        case GGML_OP_ALL_GATHER:
+            {
+                // only the meta backend implements all_gather, the simple backends never run it
+                GGML_ABORT("fatal error");
+            }
         case GGML_OP_COUNT:
             {
                 GGML_ABORT("fatal error");

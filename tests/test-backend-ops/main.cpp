@@ -548,6 +548,7 @@ static void show_test_coverage() {
             op == GGML_OP_PERMUTE   ||
             op == GGML_OP_TRANSPOSE ||
             op == GGML_OP_CONT      ||
+            op == GGML_OP_ALL_GATHER || // only implemented by the meta backend, tested by test-backend-meta
             op == GGML_OP_GLU       ||
             op == GGML_OP_UNARY) {
             continue;

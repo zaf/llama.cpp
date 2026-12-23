@@ -1228,6 +1228,10 @@ struct llm_graph_context {
               ggml_tensor * w,
               ggml_tensor * cur) const;
 
+    // gather a tensor that is split across the devices under tensor parallelism, no-op otherwise
+    ggml_tensor * build_all_gather(
+              ggml_tensor * cur) const;
+
     // scale tensor of a weight, nullptr if it has none
     ggml_tensor * get_weight_scale(const ggml_tensor * w) const;
     ggml_tensor * get_input_scale(const ggml_tensor * w) const;
