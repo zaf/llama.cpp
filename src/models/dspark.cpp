@@ -272,7 +272,8 @@ static void build_dspark_markov_head(llm_graph_context & g, const llama_model & 
     const bool is_rnn = model.dspark_joint_proj != nullptr;
     GGML_ASSERT(!is_rnn || hidden != nullptr);
 
-    ggml_tensor * base = res->t_logits; // [n_vocab, n_tokens]
+    // the head reads the logits of the whole vocabulary
+    ggml_tensor * base = g.build_all_gather(res->t_logits); // [n_vocab, n_tokens]
     const int64_t n_vocab = base->ne[0];
     const int64_t n_tok   = base->ne[1];
 

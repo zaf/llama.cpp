@@ -437,6 +437,8 @@ extern "C" {
 
         GGML_OP_SIGMOID_BACK,
 
+        GGML_OP_ALL_GATHER,
+
         GGML_OP_COUNT,
     };
 
@@ -1504,6 +1506,16 @@ extern "C" {
             int64_t               ne1,
             int64_t               ne2,
             int64_t               ne3);
+
+    // replicate a tensor that is split across the devices of a meta device (tensor parallelism) on every device
+    //
+    // a:   [ne0, ne1, ne2, ne3], split along one of its axes across the devices, or already replicated
+    // res: same shape and type as a, the full values on every device
+    //
+    // the meta backend implements the op, the simple backends never run it
+    GGML_API struct ggml_tensor * ggml_all_gather(
+            struct ggml_context * ctx,
+            struct ggml_tensor  * a);
 
     // return view(a), b specifies the new shape
     // TODO: when we start computing gradient, make a copy instead of view

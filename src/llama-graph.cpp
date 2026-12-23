@@ -1867,6 +1867,15 @@ ggml_tensor * llm_graph_context::build_hadamard_input(
     return x;
 }
 
+ggml_tensor * llm_graph_context::build_all_gather(
+        ggml_tensor * cur) const {
+    if (model.split_mode() != LLAMA_SPLIT_MODE_TENSOR) {
+        return cur;
+    }
+
+    return ggml_all_gather(ctx0, cur);
+}
+
 static ggml_tensor * build_rope_impl(ggml_context * ctx, ggml_tensor * cur, ggml_tensor * pos, const llama_hparams & hparams, const llama_rope_params & rp) {
     if (rp.n_rot == 0) {
         return cur;

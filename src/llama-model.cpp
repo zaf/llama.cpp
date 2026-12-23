@@ -568,6 +568,10 @@ struct ggml_backend_meta_split_state llama_meta_device_get_split_state(const str
             GGML_ASSERT(length_prefix != std::string::npos);
             prefix = tensor_name.substr(0, length_prefix + 1);
             il = std::stoull(tensor_name.substr(4, length_prefix));
+            if (il >= hparams.n_layer_all) {
+                // the head layers of a draft model (e.g. the LiLiCorr scorer) are beyond the model layers: mirror them
+                return {GGML_BACKEND_SPLIT_AXIS_MIRRORED, {0}, {1}, 1};
+            }
             const bool is_attn = tensor_name.compare(prefix.size(), 5, "attn_") == 0;
             if (is_attn && ud->model->arch == LLM_ARCH_GEMMA4_ASSISTANT) {
                 // the assistant reads the KV of the last target layer with own KV and the same SWA type, see get_il_eff_kv
