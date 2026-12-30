@@ -102,7 +102,11 @@ static void test_all_gather(const ggml_backend_dev_t * devs, const size_t n_devs
         inp_data[i] = 0.1f*std::sin(0.7f*(float) i + 0.3f) - 0.4f;
     }
 
-    test_split_ctx split_ctx = {};
+    // the meta device cache keeps the userdata pointer, keep it alive for the rest of the process
+    static test_split_ctx split_ctx_storage[4];
+    GGML_ASSERT(n_devs <= sizeof(split_ctx_storage)/sizeof(split_ctx_storage[0]));
+    test_split_ctx & split_ctx = split_ctx_storage[n_devs - 1];
+    split_ctx = {};
     split_ctx.n_devs = n_devs;
     for (size_t j = 0; j < n_devs; j++) {
         split_ctx.ne[j] = N_VOCAB/n_devs + (j < N_VOCAB % n_devs ? 1 : 0);
