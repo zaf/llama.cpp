@@ -2318,6 +2318,16 @@ static void ggml_backend_meta_gather(ggml_backend_meta_context * backend_ctx, gg
                 continue;
             }
 
+            // the copy helpers copy a run of slabs contiguously, so the dims up to the split axis must be packed
+            GGML_ASSERT(src_j->nb[0] == ggml_type_size(src_j->type));
+            GGML_ASSERT(dst_j->nb[0] == ggml_type_size(dst_j->type));
+            int64_t ne_prefix = src_j->ne[0];
+            for (int k = 1; k <= axis; k++) {
+                GGML_ASSERT(src_j->nb[k] == ggml_row_size(src_j->type, ne_prefix));
+                GGML_ASSERT(dst_j->nb[k] == ggml_row_size(dst_j->type, ne_prefix));
+                ne_prefix *= src_j->ne[k];
+            }
+
             // the dims below the split axis of a run are contiguous, so they are folded into one dim-0 range
             int64_t ne_inner = 1;
             for (int k = 0; k < axis; k++) {
